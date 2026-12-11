@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs>
+<radialGradient id="jamon" cx=".45" cy=".45" r=".7"><stop offset="0" stop-color="#c0504d"/><stop offset=".7" stop-color="#8e2f2b"/><stop offset="1" stop-color="#5e1d1a"/></radialGradient>
+<linearGradient id="madera" x1="0" x2="1"><stop offset="0" stop-color="#d9a066"/><stop offset="1" stop-color="#a86b34"/></linearGradient></defs>
+<ellipse cx="200" cy="356" rx="150" ry="14" fill="#6b2560" opacity=".15"/>
+<rect x="60" y="300" width="280" height="40" rx="10" fill="url(#madera)"/>
+<rect x="80" y="236" width="22" height="70" rx="6" fill="url(#madera)"/>
+<path d="M88 238q-8-30 14-44l18 10q-10 16-12 34z" fill="#c9c2c8"/>
+<path d="M110 196q30-40 110-60q90-18 120 50q20 56-40 90q-80 42-170-10q-36-22-20-70z" fill="url(#jamon)" stroke="#f3e2c7" stroke-width="10"/>
+<path d="M150 214q50-40 140-30" stroke="#f3e2c7" stroke-width="6" fill="none" opacity=".8"/>
+<path d="M140 250q70 20 150-20" stroke="#f3e2c7" stroke-width="4" fill="none" opacity=".6"/>
+<path d="M300 140l30-40q10-10 18 0l-6 52z" fill="#3b2139"/>
+<rect x="280" y="128" width="40" height="16" rx="6" transform="rotate(-38 300 136)" fill="#e0a526"/>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs>
+<linearGradient id="cuerpo" x1="0" x2="1"><stop offset="0" stop-color="#8a3a78"/><stop offset=".5" stop-color="#6b2560"/><stop offset="1" stop-color="#4a1f45"/></linearGradient>
+<linearGradient id="metal" x1="0" x2="1"><stop offset="0" stop-color="#f4f1f3"/><stop offset=".5" stop-color="#c9c2c8"/><stop offset="1" stop-color="#9d949b"/></linearGradient></defs>
+<ellipse cx="200" cy="356" rx="130" ry="14" fill="#6b2560" opacity=".15"/>
+<rect x="90" y="60" width="220" height="290" rx="26" fill="url(#cuerpo)"/>
+<rect x="104" y="74" width="192" height="70" rx="14" fill="#3b2139"/>
+<rect x="118" y="88" width="100" height="42" rx="8" fill="#2fa898" opacity=".9"/>
+<text x="168" y="116" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#fff">☕ listo</text>
+<circle cx="250" cy="100" r="14" fill="#e0a526"/><circle cx="282" cy="100" r="9" fill="#d6288a"/>
+<rect x="104" y="160" width="192" height="120" rx="14" fill="url(#metal)"/>
+<rect x="170" y="160" width="60" height="26" rx="6" fill="#4a1f45"/>
+<rect x="190" y="186" width="20" height="18" fill="#4a1f45"/>
+<path d="M164 222h72v40q0 18-18 18h-36q-18 0-18-18z" fill="#fff" stroke="#e8d6e2" stroke-width="3"/>
+<path d="M236 232q22 0 22 16t-22 16" fill="none" stroke="#fff" stroke-width="7"/>
+<rect x="172" y="224" width="56" height="10" rx="5" fill="#8a5a3a"/>
+<rect x="104" y="292" width="192" height="44" rx="10" fill="url(#metal)"/>
+<path d="M186 140q-10-14 0-26M206 140q-10-14 0-26" stroke="#fff" stroke-width="4" fill="none" opacity=".6"/>
+</svg>

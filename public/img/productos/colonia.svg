@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs>
+<linearGradient id="vidrio" x1="0" x2="1"><stop offset="0" stop-color="#f7c6dd"/><stop offset=".45" stop-color="#e86aa8"/><stop offset="1" stop-color="#b8236f"/></linearGradient>
+<linearGradient id="brillo" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="oro" x1="0" x2="1"><stop offset="0" stop-color="#f6dc8f"/><stop offset=".5" stop-color="#e0a526"/><stop offset="1" stop-color="#a87a14"/></linearGradient></defs>
+<ellipse cx="200" cy="352" rx="96" ry="14" fill="#6b2560" opacity=".15"/>
+<rect x="176" y="70" width="48" height="26" rx="6" fill="url(#oro)"/>
+<rect x="158" y="40" width="84" height="40" rx="12" fill="url(#oro)"/>
+<rect x="185" y="94" width="30" height="22" fill="#e9d3df"/>
+<path d="M120 140q0-26 26-26h108q26 0 26 26v190q0 22-22 22H142q-22 0-22-22z" fill="url(#vidrio)" stroke="#fff" stroke-width="4"/>
+<path d="M138 150q0-16 16-16h20v200h-20q-16 0-16-16z" fill="url(#brillo)" opacity=".7"/>
+<rect x="150" y="214" width="100" height="70" rx="8" fill="#fff" opacity=".92"/>
+<text x="200" y="244" text-anchor="middle" font-family="Georgia,serif" font-size="20" font-weight="700" fill="#6b2560">Eau de</text>
+<text x="200" y="268" text-anchor="middle" font-family="Georgia,serif" font-size="20" font-weight="700" fill="#6b2560">Cologne</text>
+<text x="200" y="330" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#fff" opacity=".9">100 ml</text>
+</svg>

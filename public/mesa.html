@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b8236f">
+<title>Capitán — Operación Conexión</title>
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body class="movil">
+<header class="cabecera">
+  <img class="logo" src="/img/logo-macrosad.png" alt="Macrosad">
+  <div class="der">
+    <img class="mesa-ic oculto" id="mesaIc" src="" alt="">
+    <div><div class="mesa" id="titulo">Mesa</div><div class="pts" id="marcador"></div></div>
+    <span id="red" class="red" title="Conexión"></span>
+  </div>
+</header>
+<div class="marco">
+  <div class="tiempo" id="tiempo"><div></div></div>
+  <main id="app"></main>
+</div>
+<script src="/comun.js"></script>
+<script>
+const MESA = +(location.pathname.match(/\/mesa\/(\d+)/) || [])[1];
+const K = new URLSearchParams(location.search).get("k") || "";
+const PARAMS = { rol: "mesa", n: MESA, k: K };
+let v = null, clave = "", seleccion = null, enviando = false, miLocal = {}, numeros = {};
+$("#titulo").textContent = "Mesa " + MESA;
+
+const estado = (img, titulo, clase, ...textos) => h("div", { class: "tarjeta estado " + (clase || "") },
+  h("img", { class: "icono", src: img, alt: "" }), h("h2", {}, titulo), textos);
+const error = (titulo, texto) => pintar($("#app"), estado("/img/i/7.webp", titulo, "error", h("p", {}, texto)));
+
+async function mandar(accion, cuerpo, alAcabar) {
+  if (enviando) return;
+  enviando = true; render(true);
+  try { const d = await enviarApi(accion, { n: MESA, k: K }, cuerpo); alAcabar && alAcabar(d); if (navigator.vibrate) navigator.vibrate(60); refrescar(); }
+  catch (e) { aviso(e.message || "Sin conexión. Vuelve a intentarlo."); }
+  enviando = false; render(true);
+}
+
+// Barra para responder con una cifra (Precio Justo y desempate)
+function selectorNumero(id, { min, max, paso, unidad, formato, boton, alConfirmar }) {
+  numeros[id] ??= Math.round((min + max) / 2 / (paso || 1)) * (paso || 1);
+  const fijar = (x) => { x = Math.min(max, Math.max(min, Math.round(x / (paso || 1)) * (paso || 1))); numeros[id] = x; num.value = x; rango.value = x; confirmar.textContent = `${boton} ${formato(x)}`; };
+  const num = h("input", { class: "cifra", type: "number", inputmode: "decimal", min, max, step: paso, value: numeros[id], oninput: (e) => e.target.value !== "" && fijar(+e.target.value) });
+  const rango = h("input", { class: "barra-precio", type: "range", min, max, step: paso, value: numeros[id], oninput: (e) => fijar(+e.target.value) });
+  const boton1 = (d) => h("button", { class: "ajuste", onclick: () => fijar(numeros[id] + d) }, (d > 0 ? "+" : "−") + Math.abs(d));
+  const salto = Math.max(paso || 1, Math.round((max - min) / 20));
+  const confirmar = h("button", { class: "confirmar", disabled: enviando, onclick: () => alConfirmar(numeros[id]) }, "");
+  setTimeout(() => fijar(numeros[id]));
+  return h("div", { class: "tarjeta selector" },
+    h("div", { class: "cifra-caja" }, num, h("span", { class: "unidad" }, unidad)),
+    rango,
+    h("div", { class: "rango-txt" }, h("span", {}, formato(min)), h("span", {}, formato(max))),
+    h("div", { class: "ajustes" }, boton1(-salto), boton1(-(paso || 1)), boton1(paso || 1), boton1(salto)),
+    confirmar,
+    h("p", { class: "aviso" }, "Poneos de acuerdo en la mesa: solo vale la primera cifra confirmada."));
+}
+
+function vistaPrecio() {
+  const pj = v.pj, p = pj.producto, fase = faseViva(pj.fase, "abierta", pj.hasta);
+  const cab = p && h("div", { class: "tarjeta producto-m" }, h("img", { src: p.imagen, alt: "" }), h("div", {},
+    h("div", { class: "eyebrow-m" }, `Precio Justo · ${pj.i + 1} de ${pj.total}`), h("div", { class: "qtxt" }, p.nombre), p.desc && h("p", { class: "aviso", style: "text-align:left;margin:4px 0 0" }, p.desc)));
+  const mia = pj.mia ?? miLocal["pj" + pj.i] ?? null;
+  if (fase === "resumen") return [estado("/img/i/19.webp", "¡Fin del Precio Justo!", "", h("p", {}, Object.values(pj.ganadores).map(Number).includes(MESA) ? "¡Vuestra mesa se lleva un juego GenerAcción!" : "Mirad la pantalla para ver los ganadores."))];
+  if (fase === "espera") return [estado("/img/i/16.webp", "El Precio Justo", "", h("p", {}, `Producto ${pj.i + 1} de ${pj.total}`), h("p", { class: "aviso" }, "Atentos a la pantalla: enseguida aparece el producto."))];
+  if (fase === "revelada") {
+    const gana = pj.ganadora === MESA;
+    return [cab, estado(gana ? "/img/i/24.webp" : "/img/i/14.webp", gana ? "¡Habéis ganado!" : `En El Corte Inglés: ${euros(p.precio)}`, gana ? "bien-box" : "",
+      gana && h("p", {}, `En El Corte Inglés cuesta ${euros(p.precio)}. ¡Os lleváis un juego GenerAcción!`),
+      h("p", {}, mia != null ? `Vosotros dijisteis ${euros(mia)}.` : "No llegó vuestro precio."),
+      !gana && pj.ganadora && h("p", {}, `Gana la mesa «${nombreMesa(v, pj.ganadora)}»`))];
+  }
+  if (mia != null) return [cab, estado("/img/i/3.webp", `Precio enviado: ${euros(mia)}`, "", h("p", { class: "aviso" }, "Ya no se puede cambiar. ¡Mirad la pantalla!"))];
+  if (fase === "cerrada") return [cab, estado("/img/i/7.webp", "¡Tiempo!", "mal-box", h("p", {}, "No ha llegado vuestro precio."))];
+  return [cab, selectorNumero("pj" + pj.i, { min: p.min, max: p.max, paso: p.paso, unidad: "€", formato: euros, boton: "Confirmar",
+    alConfirmar: (x) => mandar("precio", { valor: x }, (d) => (miLocal["pj" + pj.i] = d.valor)) })];
+}
+
+function vistaDesempate() {
+  const d = v.des, fase = faseViva(d.fase, "abierta", d.hasta), juego = d.mesas.includes(MESA);
+  const nombres = d.mesas.map((m) => "«" + nombreMesa(v, m) + "»").join(" y ");
+  if (!juego) return [estado("/img/i/18.webp", "¡Desempate!", "", h("p", {}, `Se juegan las cestas ${nombres}.`), h("p", { class: "aviso" }, "Mirad la pantalla grande."))];
+  const fmt = (x) => Number(x).toLocaleString("es-ES") + " " + d.pregunta.unidad;
+  const cab = h("div", { class: "tarjeta" }, h("div", { class: "eyebrow-m" }, "Pregunta de desempate"), h("div", { class: "qtxt" }, d.pregunta.q));
+  const mia = d.mia ?? miLocal.des ?? null;
+  if (fase === "revelada") {
+    const gana = d.ganadora === MESA;
+    return [cab, estado(gana ? "/img/i/24.webp" : "/img/i/15.webp", gana ? "¡Ganáis las cestas!" : "¡Por muy poco!", gana ? "bien-box" : "mal-box",
+      h("p", {}, `La respuesta era ${fmt(d.pregunta.respuesta)}.`), mia != null && h("p", {}, `Vosotros dijisteis ${fmt(mia)}.`))];
+  }
+  if (mia != null) return [cab, estado("/img/i/3.webp", `Enviado: ${fmt(mia)}`, "", h("p", { class: "aviso" }, "¡Mirad la pantalla!"))];
+  if (fase === "cerrada") return [cab, estado("/img/i/7.webp", "¡Tiempo!", "mal-box", h("p", {}, "No llegó vuestra respuesta."))];
+  return [cab, selectorNumero("des", { min: d.pregunta.min, max: d.pregunta.max, paso: d.pregunta.paso, unidad: d.pregunta.unidad, formato: (x) => Number(x).toLocaleString("es-ES"), boton: "Confirmar",
+    alConfirmar: (x) => mandar("desempate", { valor: x }, (r) => (miLocal.des = r.valor)) })];
+}
+
+function vistaPreguntas() {
+  const p = v.pregunta, yo = v.yo, fase = faseViva(v.fase, "pregunta", v.hasta);
+  const mia = v.mia || (p && miLocal[p.n]) || null;
+  if (fase === "ranking") return [estado("/img/arbol.webp", yo ? `Puesto ${yo.puesto}º de ${v.mesas}` : "Clasificación", "",
+    h("p", {}, yo ? `${yo.puntos} ${yo.puntos === 1 ? "acierto" : "aciertos"}` : ""), v.ganadoraPreguntas === MESA && h("p", {}, "¡Os lleváis las cestas!"), h("p", { class: "aviso" }, "¡Mirad la pantalla grande!"))];
+  if (!p) return [estado("/img/i/16.webp", "Atentos a la pantalla", "",
+    h("p", {}, v.siguiente ? `Las 5 preguntas · Siguiente: pregunta ${v.siguiente.pos + 1} de ${v.total}` : ""),
+    v.siguiente && h("p", {}, catChip(v.siguiente.cat)),
+    h("p", { class: "aviso" }, "Cuando se abra la pregunta, aquí aparecerán las 4 opciones."))];
+  if (fase === "revelada") {
+    const bien = mia && mia === p.ok, iOk = LETRAS.indexOf(p.ok);
+    return [estado(bien ? "/img/i/24.webp" : mia ? "/img/i/15.webp" : "/img/i/7.webp", bien ? "¡Correcto! +1" : mia ? "¡Casi!" : "Sin respuesta", bien ? "bien-box" : "mal-box",
+      h("p", {}, `La respuesta era la ${p.ok}: ${p.ops[iOk]}`), mia && !bien && h("p", {}, `Respondisteis la ${mia}.`), p.exp && h("p", { class: "aviso" }, p.exp))];
+  }
+  const cab = h("div", { class: "tarjeta" }, catChip(p.cat), h("div", { class: "qtxt" }, p.q));
+  if (mia) return [cab, estado("/img/i/3.webp", `Respuesta enviada: ${mia}`, "", h("p", {}, p.ops[LETRAS.indexOf(mia)]), h("p", { class: "aviso" }, "Ya no se puede cambiar. ¡Mirad la pantalla!"))];
+  if (fase === "cerrada") return [cab, estado("/img/i/7.webp", "¡Tiempo!", "mal-box", h("p", {}, "No ha llegado respuesta de vuestra mesa."))];
+  const ops = h("div", { class: "opsm" + (seleccion ? " elegida" : "") }, p.ops.map((t, i) => {
+    const L = LETRAS[i];
+    return h("button", { class: "opm b-" + L + (seleccion === L ? " sel" : ""), onclick: () => { seleccion = L; render(true); } }, h("span", { class: "letra l-" + L }, L), h("span", {}, t));
+  }));
+  return [cab, ops,
+    h("button", { class: "confirmar", disabled: !seleccion || enviando, onclick: () => mandar("responder", { op: seleccion }, (d) => (miLocal[p.n] = d.op)) }, enviando ? "Enviando…" : seleccion ? `Confirmar respuesta ${seleccion}` : "Elige una opción"),
+    h("p", { class: "aviso" }, "Poneos de acuerdo en la mesa. Solo vale la primera respuesta confirmada.")];
+}
+
+function render(forzar) {
+  if (!v) return;
+  const fases = [faseViva(v.fase, "pregunta", v.hasta), faseViva(v.pj.fase, "abierta", v.pj.hasta), v.des && faseViva(v.des.fase, "abierta", v.des.hasta)];
+  const k = JSON.stringify([v.pantalla, v.mesasInfo, fases, v.ronda, v.pos, v.pregunta && v.pregunta.n, v.mia, v.pj.i, v.pj.mia, v.pj.ganadora, v.des && [v.des.mesas, v.des.mia, v.des.ganadora], seleccion, enviando, v.yo && v.yo.puntos, v.ganadoraPreguntas, miLocal]);
+  if (!forzar && k === clave) return;
+  clave = k;
+  $("#titulo").textContent = nombreMesa(v, MESA);
+  $("#mesaIc").src = iconoMesa(v, MESA); $("#mesaIc").classList.remove("oculto");
+  $("#marcador").textContent = v.pantalla === "preguntas" && v.yo ? `${v.yo.puntos} ${v.yo.puntos === 1 ? "acierto" : "aciertos"} · ${v.yo.puesto}º de ${v.mesas}`
+    : v.pantalla === "precio" ? `${Object.values(v.pj.ganadores).map(Number).filter((m) => m === MESA).length} juegos ganados` : "";
+  if (MESA > v.mesas) return error("Mesa fuera de la partida", `Esta partida tiene ${v.mesas} mesas. Avisa a la organización.`);
+  let contenido;
+  switch (v.pantalla) {
+    case "bienvenida": contenido = [estado(iconoMesa(v, MESA), `¡Hola, mesa «${nombreMesa(v, MESA)}»!`, "",
+      h("p", {}, "Eres el capitán o la capitana de esta mesa: solo este móvil responde por ella."),
+      h("p", { class: "aviso" }, "Deja esta página abierta: aquí aparecerán los juegos."))]; break;
+    case "pausa": contenido = [estado("/img/arbol.webp", "Atentos al escenario", "", h("p", {}, "Los juegos empiezan después. Deja esta página abierta."))]; break;
+    case "precio": contenido = vistaPrecio(); break;
+    case "sorteo": contenido = [estado("/img/i/25.webp", "¡Sorteo!", "", h("p", {}, "10 premios entre todas las personas de la sala. ¡Mirad la pantalla!"))]; break;
+    default: contenido = v.des ? vistaDesempate() : vistaPreguntas();
+  }
+  pintar($("#app"), contenido);
+}
+
+function barra() {
+  const b = $("#tiempo div");
+  if (!v) return;
+  let hasta = 0, total = 1;
+  if (v.pantalla === "preguntas" && v.des && v.des.fase === "abierta") { hasta = v.des.hasta; total = v.des.segundos; }
+  else if (v.pantalla === "preguntas" && v.fase === "pregunta") { hasta = v.hasta; total = v.segundos; }
+  else if (v.pantalla === "precio" && v.pj.fase === "abierta") { hasta = v.pj.hasta; total = v.pj.segundos; }
+  const s = Math.max(0, (hasta - ahora()) / 1000);
+  b.style.transform = `scaleX(${hasta ? Math.min(1, s / total) : 0})`;
+  b.style.background = s <= 5 ? "var(--ko)" : "var(--magenta)";
+  render(); // por si se acaba el tiempo
+}
+setInterval(barra, 300);
+
+function alEstado(nuevo) {
+  const qAntes = v && v.pregunta && v.pregunta.n;
+  v = nuevo;
+  if (!v.pregunta || v.pregunta.n !== qAntes) seleccion = null;
+  render();
+}
+
+if (!MESA || !K) error("Enlace incompleto", "Escanea el QR de tu mesa: lo tiene tu padrino.");
+else fetch(api("estado", PARAMS)).then((r) => {
+  if (r.status === 403) return error("Enlace no válido", "Este QR no corresponde a ninguna mesa. Pide el QR correcto a tu padrino.");
+  conectar(PARAMS, alEstado, (on) => $("#red").classList.toggle("on", on), 1500);
+}).catch(() => conectar(PARAMS, alEstado, (on) => $("#red").classList.toggle("on", on), 1500));
+</script>
+</body>
+</html>

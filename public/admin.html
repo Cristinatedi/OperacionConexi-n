@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel de control — Operación Conexión</title>
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body class="admin">
+<header class="cabecera">
+  <div class="izq"><img class="logo" src="/img/logo-macrosad.png" alt="Macrosad"><span class="mano">Panel · Operación Conexión</span></div>
+  <div class="datos">
+    <span class="fase" id="fase">—</span>
+    <span class="dato">Tiempo<b id="t">—</b></span>
+    <span class="dato">Capitanes<b id="con">—</b></span>
+    <span class="dato">Respondidas<b id="resp">—</b></span>
+    <span id="red" class="red" title="Conexión"></span>
+  </div>
+</header>
+<div class="cuerpo" id="app"></div>
+<script src="/comun.js"></script>
+<script>
+const KEY = new URLSearchParams(location.search).get("key") || "";
+let v = null, pestana = sessionStorage.getItem("pestana") || "bienvenida", enlaceRecepcion = "";
+const claves = {};
+const fp = () => faseViva(v.fase, "pregunta", v.hasta);
+const fpj = () => faseViva(v.pj.fase, "abierta", v.pj.hasta);
+const fdes = () => (v.desAdmin ? faseViva(v.desAdmin.fase, "abierta", v.desAdmin.hasta) : null);
+
+async function accion(datos) {
+  try { const d = await enviarApi("panel", { key: KEY }, datos); refrescar(); return d; }
+  catch (e) { aviso(e.message || "Sin conexión con el servidor"); return null; }
+}
+const boton = (txt, datos, clase = "btn", confirmar) => h("button", { class: clase, onclick: () => (!confirmar || confirm(confirmar)) && accion(datos) }, txt);
+const mesaMini = (m) => h("span", { class: "mesa-mini" }, h("img", { src: iconoMesa(v, m), alt: "" }), nombreMesa(v, m));
+function pedirClave() {
+  const inp = h("input", { type: "password", placeholder: "Clave", style: "width:200px" });
+  const ir = () => { location.search = "?key=" + encodeURIComponent(inp.value.trim()); };
+  inp.addEventListener("keydown", (e) => e.key === "Enter" && ir());
+  pintar($("#app"), h("div", { class: "tarjeta", style: "max-width:420px;margin:40px auto" },
+    h("h3", {}, "Entrar al panel"), h("div", { class: "campo" }, inp, h("button", { class: "btn", onclick: ir }, "Entrar"))));
+}
+
+
+function previa() {
+  const p = v.preguntaAdmin && ["pregunta", "cerrada", "revelada"].includes(fp()) ? v.preguntaAdmin : v.rondaPreguntas[v.pos];
+  const enJuego = ["pregunta", "cerrada", "revelada"].includes(fp());
+  return h("div", { class: "tarjeta previa" },
+    h("h3", {}, enJuego ? "En pantalla ahora" : fp() === "ranking" ? "En pantalla: clasificación" : "Preparada (aún no se ve)"),
+    p && [catChip(p.cat),
+      h("div", { class: "qtxt" }, p.q),
+      h("ol", {}, p.ops.map((t, i) => h("li", { class: LETRAS[i] === p.ok ? "correcta" : "" }, h("span", { class: "letra l-" + LETRAS[i] }, LETRAS[i]), t))),
+      p.exp && h("div", { class: "exp-a" }, "💡 " + p.exp)]);
+}
+
+
+function ronda() {
+  const tabs = h("div", { class: "tabs" }, v.rondas.map((r) => h("button", {
+    class: r === v.ronda ? "act" : "",
+    onclick: () => r !== v.ronda && (fp() === "pregunta" ? aviso("Cierra la pregunta antes de cambiar de ronda") : accion({ tipo: "ronda", ronda: r })),
+  }, "Ronda " + r)));
+  const lista = h("div", { class: "lista-q" }, v.rondaPreguntas.map((q, i) => h("button", {
+    class: i === v.pos ? "act" : "",
+    onclick: () => i !== v.pos && (fp() === "pregunta" ? aviso("Cierra la pregunta antes de elegir otra") : accion({ tipo: "elegir", pos: i })),
+  }, h("img", { src: iconoCat(q.cat), alt: "" }), h("span", {}, h("span", { class: "c" }, `${i + 1} · ${q.cat} · correcta ${q.ok}`), q.q), q.revelada && h("span", { class: "hecha" }, "✓"))));
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Ronda y pregunta"), tabs, lista);
+}
+
+
+function llegadasResumen() {
+  const L = v.llegadas;
+  const filas = [];
+  for (let m = 1; m <= v.mesas; m++) {
+    const f = L.porMesa[m - 1] || { llegados: 0, total: 0 };
+    filas.push(h("tr", {}, h("td", {}, h("span", { class: "mesa-mini" }, h("img", { src: iconoMesa(v, m), alt: "" }), nombreMesa(v, m))), h("td", {}, h("b", {}, `${f.llegados} / ${f.total}`))));
+  }
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Llegadas"),
+    h("div", { class: "grande-num" }, `${L.llegados} de ${L.total}`), h("p", { class: "dato", style: "margin:0 0 8px" }, "personas han girado ya la ruleta"),
+    h("table", { class: "tabla" }, h("tbody", {}, filas)),
+    h("div", { class: "secundarios", style: "margin-top:12px" },
+      enlaceRecepcion && h("a", { class: "btn", href: enlaceRecepcion, target: "_blank" }, "🎡 Abrir la ruleta (tablet)"),
+      h("a", { class: "btn", href: "/proyector", target: "_blank" }, "📽️ Abrir proyector"),
+      h("button", { class: "btn peligro", onclick: () => confirm("¿Borrar todas las llegadas? La gente podrá volver a girar.") && accion({ tipo: "reiniciarLlegadas" }) }, "Reiniciar llegadas")),
+    enlaceRecepcion && h("p", { class: "dato" }, "Enlace para las tablets: " + enlaceRecepcion));
+}
+
+function mesasEditor() {
+  const filas = [];
+  for (let m = 1; m <= v.mesas; m++) {
+    const info = v.mesasInfo[m - 1];
+    const img = h("img", { src: icono(info.icono), alt: "", style: "width:42px;height:42px;border-radius:50%;box-shadow:0 0 0 2px var(--linea)" });
+    const sel = h("select", { onchange: (e) => { img.src = icono(+e.target.value); accion({ tipo: "mesaInfo", mesa: m, icono: +e.target.value }); } },
+      ICONOS.map((n, i) => { const o = h("option", { value: i + 1 }, `${i + 1} · ${n}`); if (i + 1 === info.icono) o.selected = true; return o; }));
+    const campo = (k, ph) => h("input", { type: "text", value: info[k] || "", placeholder: ph, style: "width:100%", onchange: (e) => accion({ tipo: "mesaInfo", mesa: m, [k]: e.target.value }) });
+    filas.push(h("tr", {}, h("td", {}, img), h("td", {}, campo("nombre", "Nombre")), h("td", {}, sel), h("td", {}, campo("capitan", "Capitán/a")), h("td", {}, campo("padrino", "Padrino/madrina"))));
+  }
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Mesas"),
+    h("p", { class: "dato", style: "margin:0 0 8px" }, "Nombre e icono de cada mesa (salen en la ruleta, el proyector y los QR). Se guarda al cambiar cada casilla."),
+    h("div", { class: "scroll" }, h("table", { class: "tabla" },
+      h("thead", {}, h("tr", {}, ["", "Nombre", "Icono", "Capitán/a", "Padrino/madrina"].map((t) => h("th", {}, t)))), h("tbody", {}, filas))));
+}
+
+function importador() {
+  const ta = h("textarea", { placeholder: "Pega aquí las columnas copiadas de Excel:\nNombre y apellidos  ·  Mesa (número o nombre)  ·  Rol (opcional: capitán / padrino)" });
+  const msg = h("p", { class: "msg" });
+  const resultado = (d) => {
+    if (!d) return;
+    msg.className = "msg " + (d.errores && d.errores.length ? "err" : "ok");
+    msg.textContent = `${d.importadas} personas cargadas.` + (d.errores && d.errores.length ? ` Revisa: ${d.errores.slice(0, 4).join(" · ")}` : "");
+  };
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Listado del sitting"),
+    h("p", { class: "dato", style: "margin:0 0 8px" }, "En Excel, selecciona las columnas Nombre, Mesa y (si quieres) Rol, copia y pega aquí. La mesa puede ir por número (1–11) o por nombre (Unión, Cuidado…). Si pones «capitán» o «padrino» en el rol, se rellena solo en la mesa."),
+    ta,
+    h("div", { class: "secundarios", style: "margin-top:10px" },
+      h("button", { class: "btn", onclick: async () => { if (!ta.value.trim()) return aviso("Pega primero el listado"); if (v.personas.length && !confirm("Esto sustituye el listado actual (y sus llegadas). ¿Seguimos?")) return; resultado(await accion({ tipo: "importar", texto: ta.value })); } }, "Cargar listado"),
+      h("button", { class: "btn", onclick: async () => { if (v.personas.length && !confirm("Esto sustituye el listado actual por uno de ejemplo inventado. ¿Seguimos?")) return; resultado(await accion({ tipo: "ejemplo" })); } }, "Cargar ejemplo para ensayar")),
+    msg);
+}
+
+let filtroPersonas = "";
+function personasLista() {
+  const q = sinAcentos(filtroPersonas.trim());
+  const lista = v.personas.filter((p) => !q || sinAcentos(p.nombre).includes(q));
+  const hora = (t) => new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  return h("div", { class: "lista-p" }, h("table", { class: "tabla" },
+    h("thead", {}, h("tr", {}, ["Persona", "Mesa", "Llegada", ""].map((t) => h("th", {}, t)))),
+    h("tbody", {}, lista.map((p) => {
+      const sel = h("select", { onchange: (e) => accion({ tipo: "moverPersona", id: p.id, mesa: +e.target.value }) },
+        Array.from({ length: v.mesas }, (_, i) => { const o = h("option", { value: i + 1 }, nombreMesa(v, i + 1)); if (i + 1 === p.mesa) o.selected = true; return o; }));
+      return h("tr", {}, h("td", {}, h("b", {}, p.nombre)), h("td", {}, sel),
+        h("td", { class: p.llegada ? "respu bien" : "dato" }, p.llegada ? "✓ " + hora(p.llegada) : "—"),
+        h("td", {}, h("button", { class: "mini", onclick: () => accion({ tipo: "llegada", id: p.id, valor: !p.llegada }) }, p.llegada ? "Desmarcar" : "Marcar")));
+    }))));
+}
+
+// Pinta una sección solo si ha cambiado y nadie está escribiendo en ella
+function seccion(id, clave, crear) {
+  const el = document.getElementById(id);
+  if (!el || claves[id] === clave) return;
+  if (el.contains(document.activeElement) && document.activeElement !== document.body && document.activeElement.tagName !== "BUTTON") return;
+  claves[id] = clave;
+  pintar(el, crear());
+}
+
+
+// ================= PROYECTOR =================
+const PANTALLAS = [["pausa", "⏸ Pausa"], ["bienvenida", "🎡 Bienvenida"], ["precio", "💶 Precio Justo"], ["preguntas", "❓ 5 preguntas"], ["sorteo", "🎁 Sorteo"]];
+function tarjetaProyector() {
+  return h("div", { class: "proy-sel" }, "En el proyector:", PANTALLAS.map(([k, t]) => h("button", { class: v.pantalla === k ? "act" : "", onclick: () => accion({ tipo: "pantalla", pantalla: k }) }, t)));
+}
+const ponerEnPantalla = (k, texto) => v.pantalla !== k && h("button", { class: "principal ciruela", onclick: () => accion({ tipo: "pantalla", pantalla: k }) }, texto);
+
+// ================= PRECIO JUSTO =================
+function pjControl() {
+  const pj = v.pj, f = fpj(), n = pj.i + 1;
+  let principal;
+  switch (f) {
+    case "espera": principal = boton(`▶  Abrir producto ${n} de ${pj.total}`, { tipo: "pjAbrir" }, "principal"); break;
+    case "abierta": principal = boton("⏹  Cerrar ya", { tipo: "pjCerrar" }, "principal ciruela"); break;
+    case "cerrada": principal = boton("💡  Revelar el precio", { tipo: "pjRevelar" }, "principal oro"); break;
+    case "revelada": principal = boton(pj.i < pj.total - 1 ? `→  Preparar producto ${n + 1}` : "🏆  Ver los ganadores", { tipo: "pjSiguiente" }, "principal verde"); break;
+    default: principal = boton("↺  Volver al producto 1", { tipo: "pjElegir", i: 0 }, "principal");
+  }
+  const sec = [];
+  if (f === "abierta" || f === "cerrada") sec.push(boton("+10 s", { tipo: "pjMasTiempo" }));
+  if (f === "abierta") sec.push(boton("Revelar ya", { tipo: "pjRevelar" }));
+  if (f === "cerrada" || f === "revelada") sec.push(boton("Repetir producto", { tipo: "pjAbrir" }, "btn", "¿Volver a abrir este producto? Se borran sus precios."));
+  if (f !== "resumen") sec.push(boton("🏆 Ganadores en pantalla", { tipo: "pjResumen" }));
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Control del Precio Justo"), ponerEnPantalla("precio", "📽️ Poner el Precio Justo en el proyector"), principal, h("div", { class: "secundarios" }, sec));
+}
+function pjPrevia() {
+  const pj = v.pj, p = v.productos[pj.i];
+  const gan = pj.ganadores[pj.i];
+  return h("div", { class: "tarjeta previa" }, h("h3", {}, fpj() === "espera" ? "Preparado (ya se ve en el proyector)" : "En juego"),
+    h("div", { class: "producto-m" }, h("img", { src: p.imagen, alt: "" }), h("div", {}, h("div", { class: "qtxt" }, p.nombre), h("div", { class: "dato" }, p.desc),
+      h("div", { style: "margin-top:6px;font-weight:800" }, `Precio real: ${euros(p.precio)} · barra de ${euros(p.min)} a ${euros(p.max)}`), p.nota && h("div", { class: "dato" }, p.nota), p.enlace && h("a", { href: p.enlace, target: "_blank", rel: "noopener", class: "dato" }, "Comprobar en El Corte Inglés ↗"))),
+    gan && h("div", { class: "ganadora-a", style: "margin-top:10px" }, h("img", { src: iconoMesa(v, gan), alt: "" }), `Gana: ${nombreMesa(v, gan)}`),
+    h("div", { class: "lista-q", style: "margin-top:12px" }, v.productos.map((x, i) => h("button", { class: i === pj.i ? "act" : "", onclick: () => i !== pj.i && (fpj() === "abierta" ? aviso("Cierra el producto antes de cambiar") : accion({ tipo: "pjElegir", i })) },
+      h("img", { src: x.imagen, alt: "" }), h("span", {}, h("span", { class: "c" }, `${i + 1} · ${euros(x.precio)}`), x.nombre), pj.ganadores[i] && h("span", { class: "hecha" }, "✓ " + nombreMesa(v, pj.ganadores[i]))))));
+}
+function pjMesas() {
+  const resp = v.pjRespAdmin || {}, p = v.productos[v.pj.i], con = new Set(v.conectadas);
+  const filas = [];
+  for (let m = 1; m <= v.mesas; m++) {
+    const r = resp[m];
+    const inp = h("input", { type: "number", min: p.min, max: p.max, placeholder: "€", style: "width:90px" });
+    filas.push(h("tr", {}, h("td", {}, mesaMini(m)), h("td", {}, h("span", { class: "red" + (con.has(m) ? " on" : "") })),
+      h("td", { class: "respu" }, r ? `${euros(r.valor)} · ${(r.ms / 1000).toFixed(1)} s` : "—"),
+      h("td", { class: "dato" }, r ? "a " + euros(Math.abs(r.valor - p.precio)) : ""),
+      h("td", { style: "white-space:nowrap" }, inp, " ", h("button", { class: "mini", onclick: () => inp.value !== "" && accion({ tipo: "pjManual", mesa: m, valor: +inp.value }) }, "Apuntar"),
+        r && h("button", { class: "mini", onclick: () => accion({ tipo: "pjManual", mesa: m, valor: null }) }, "✕"))));
+  }
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Mesas"), h("p", { class: "dato", style: "margin:0 0 8px" }, "Plan B: si un móvil falla, el padrino te dice la cifra y la apuntas aquí."),
+    h("div", { class: "scroll" }, h("table", { class: "tabla" }, h("thead", {}, h("tr", {}, ["Mesa", "", "Precio", "Distancia", "A mano (plan B)"].map((t) => h("th", {}, t)))), h("tbody", {}, filas))));
+}
+function pjEditor() {
+  const campo = (i, k, tipo = "text", ancho) => h("input", { type: tipo, step: tipo === "number" ? "any" : undefined, class: tipo === "number" ? "num" : "", value: v.productos[i][k] ?? "", style: ancho ? `width:${ancho}` : "", onchange: (e) => accion({ tipo: "pjProducto", i, [k]: tipo === "number" ? +e.target.value : e.target.value }) });
+  const regla = h("select", { onchange: (e) => accion({ tipo: "pjConfig", regla: e.target.value }) },
+    [["cercano", "Gana el más cercano"], ["sinPasarse", "Gana el más cercano sin pasarse"]].map(([k, t]) => { const o = h("option", { value: k }, t); if (v.pj.regla === k) o.selected = true; return o; }));
+  const seg = h("input", { type: "number", min: 10, max: 120, value: v.pj.segundos, style: "width:80px", onchange: (e) => accion({ tipo: "pjConfig", segundos: +e.target.value }) });
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Productos"),
+    h("p", { class: "dato", style: "margin:0 0 8px" }, "Precios de El Corte Inglés: compruébalos la semana de la comida (las ofertas cambian) y ajusta la barra. Imagen: ruta de la foto dentro del proyecto (por ejemplo /img/productos/colonia.jpg) o un enlace https. Modelo 3D: enlace a un archivo .glb (opcional)."),
+    h("div", { class: "scroll" }, h("table", { class: "tabla prod-tabla" },
+      h("thead", {}, h("tr", {}, ["", "Nombre", "Descripción", "Precio €", "Mín.", "Máx.", "Imagen", "Enlace", "Modelo 3D"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, v.productos.map((p, i) => h("tr", {}, h("td", {}, h("img", { class: "prod-mini", src: p.imagen, alt: "" })),
+        h("td", {}, campo(i, "nombre", "text", "170px")), h("td", {}, campo(i, "desc", "text", "220px")), h("td", {}, campo(i, "precio", "number")), h("td", {}, campo(i, "min", "number")), h("td", {}, campo(i, "max", "number")),
+        h("td", {}, campo(i, "imagen", "text", "190px")), h("td", {}, p.enlace ? h("a", { href: p.enlace, target: "_blank", rel: "noopener" }, "Ver ↗") : ""), h("td", {}, campo(i, "modelo", "text", "150px"))))))),
+    h("div", { class: "campo", style: "margin-top:10px" }, "Regla:", regla, "Segundos por producto:", seg),
+    h("div", { class: "secundarios", style: "margin-top:8px" }, boton("Reiniciar el Precio Justo", { tipo: "pjReiniciar" }, "btn peligro", "¿Borrar todos los precios y ganadores del Precio Justo?")));
+}
+
+// ================= 5 PREGUNTAS =================
+function botonPrincipal() {
+  const pos = v.pos + 1;
+  switch (fp()) {
+    case "espera": return boton(`▶  Abrir pregunta ${pos} de ${v.total}`, { tipo: "abrir" }, "principal");
+    case "pregunta": return boton("⏹  Cerrar ya", { tipo: "cerrar" }, "principal ciruela");
+    case "cerrada": return boton("💡  Revelar respuesta", { tipo: "revelar" }, "principal oro");
+    case "revelada": return boton(v.pos < v.total - 1 ? `→  Preparar pregunta ${pos + 1}` : "🏆  Ver clasificación", { tipo: "siguiente" }, "principal verde");
+    case "ranking": return boton("↺  Volver a la portada", { tipo: "portada" }, "principal");
+  }
+}
+function controles() {
+  const f = fp(), sec = [];
+  if (f === "pregunta" || f === "cerrada") sec.push(boton("+10 s", { tipo: "masTiempo" }));
+  if (f === "pregunta") sec.push(boton("Revelar ya", { tipo: "revelar" }));
+  if (f === "revelada" || f === "cerrada") sec.push(boton("Repetir pregunta", { tipo: "abrir" }, "btn", "¿Volver a abrir esta pregunta? Se borrarán sus respuestas."));
+  if (f !== "ranking") sec.push(boton("🏆 Clasificación en pantalla", { tipo: "ranking" }));
+  if (f !== "espera") sec.push(boton("🏠 Portada", { tipo: "portada" }));
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Control de las preguntas"), ponerEnPantalla("preguntas", "📽️ Poner las 5 preguntas en el proyector"), v.desAdmin ? h("p", { class: "dato" }, "Hay un desempate en marcha: contrólalo abajo.") : botonPrincipal(), h("div", { class: "secundarios" }, sec));
+}
+function desempate() {
+  const d = v.desAdmin, g = v.ganadoraPreguntas;
+  const cab = g ? h("div", { class: "ganadora-a" }, h("img", { src: iconoMesa(v, g), alt: "" }), `Las cestas son para: ${nombreMesa(v, g)}`) : null;
+  if (!d) {
+    const empate = v.lideres.length > 1 && v.ranking[0].puntos > 0;
+    const sel = h("select", {}, v.desempates.map((q, i) => h("option", { value: i }, `${q.q} (${q.respuesta})`)));
+    return h("div", { class: "tarjeta" }, h("h3", {}, "Desempate"), cab,
+      empate ? [h("p", { style: "margin:0 0 8px;font-weight:800" }, "Empate en cabeza entre: ", v.lideres.map((m, i) => [i ? ", " : "", nombreMesa(v, m)])),
+        h("div", { class: "campo" }, sel), h("button", { class: "principal oro", onclick: () => accion({ tipo: "desAbrir", idx: +sel.value }) }, "⚖️  Lanzar desempate (30 s)")]
+        : !g && h("p", { class: "dato", style: "margin:0" }, "Si al acabar las 5 preguntas hay empate en cabeza, aquí podrás lanzar una pregunta de desempate solo entre las mesas empatadas. Gana la cifra más cercana."));
+  }
+  const f = fdes(), resp = d.respuestas || {};
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Desempate en marcha"), cab,
+    h("div", { class: "qtxt", style: "font-family:var(--titulo);font-weight:700;font-size:19px" }, v.desempates[d.idx].q), h("p", { class: "dato" }, `Respuesta: ${v.desempates[d.idx].respuesta}`),
+    h("table", { class: "tabla" }, h("tbody", {}, d.mesas.map((m) => {
+      const inp = h("input", { type: "number", style: "width:90px" });
+      return h("tr", {}, h("td", {}, mesaMini(m)), h("td", { class: "respu" }, resp[m] ? String(resp[m].valor) : "—"),
+        h("td", {}, inp, " ", h("button", { class: "mini", onclick: () => inp.value !== "" && accion({ tipo: "desManual", mesa: m, valor: +inp.value }) }, "Apuntar")));
+    }))),
+    h("div", { class: "secundarios", style: "margin-top:10px" },
+      f === "abierta" && boton("⏹ Cerrar ya", { tipo: "desCerrar" }, "btn"),
+      f !== "revelada" && boton("💡 Revelar ganadora", { tipo: "desRevelar" }, "btn"),
+      boton("Quitar desempate", { tipo: "desCancelar" }, "btn peligro", "¿Quitar el desempate? Se borran sus respuestas.")));
+}
+function mesasPreguntas() {
+  const con = new Set(v.conectadas), ra = v.respuestasAdmin || {}, ok = v.preguntaAdmin && v.preguntaAdmin.ok, f = fp();
+  const rk = Object.fromEntries((v.ranking || []).map((x) => [x.mesa, x]));
+  const enJuego = ["pregunta", "cerrada", "revelada"].includes(f) && v.preguntaAdmin;
+  const filas = [];
+  for (let m = 1; m <= v.mesas; m++) {
+    const r = ra[m];
+    filas.push(h("tr", {}, h("td", {}, mesaMini(m)), h("td", {}, h("span", { class: "red" + (con.has(m) ? " on" : "") })),
+      h("td", { class: "respu" + (r && f === "revelada" ? (r.op === ok ? " bien" : " mal") : "") }, r ? `${r.op} · ${(r.ms / 1000).toFixed(1)} s` : "—"),
+      h("td", {}, h("b", {}, rk[m] ? rk[m].puntos : 0), rk[m] ? h("span", { class: "dato" }, ` (${rk[m].puesto}º)`) : ""),
+      h("td", { style: "white-space:nowrap" }, h("button", { class: "mini", onclick: () => accion({ tipo: "puntos", mesa: m, delta: -1 }) }, "−1"), " ", h("button", { class: "mini", onclick: () => accion({ tipo: "puntos", mesa: m, delta: 1 }) }, "+1")),
+      h("td", { style: "white-space:nowrap" }, enJuego ? [LETRAS.map((L) => [h("button", { class: "mini" + (r && r.op === L ? " on" : ""), onclick: () => accion({ tipo: "manual", mesa: m, op: L }) }, L), " "]),
+        r && h("button", { class: "mini", onclick: () => accion({ tipo: "manual", mesa: m, op: null }) }, "✕")] : h("span", { class: "dato" }, "—"))));
+  }
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Mesas"), h("p", { class: "dato", style: "margin:0 0 8px" }, "«A mano» es el plan B si un móvil falla: el padrino enseña la cartulina y tú apuntas la letra."),
+    h("div", { class: "scroll" }, h("table", { class: "tabla" }, h("thead", {}, h("tr", {}, ["Mesa", "", "Respuesta", "Aciertos", "Ajuste", "A mano (plan B)"].map((t) => h("th", {}, t)))), h("tbody", {}, filas))));
+}
+function ajustes() {
+  const nm = h("input", { type: "number", min: 1, max: 30, value: v.mesas });
+  const sg = h("input", { type: "number", min: 5, max: 120, value: v.segundos });
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Ajustes y enlaces"),
+    h("div", { class: "campo" }, h("span", { style: "width:170px" }, "Número de mesas"), nm),
+    h("div", { class: "campo" }, h("span", { style: "width:170px" }, "Segundos por pregunta"), sg),
+    h("button", { class: "btn", onclick: () => accion({ tipo: "config", mesas: +nm.value, segundos: +sg.value }) }, "Guardar ajustes"),
+    h("hr", { style: "border:0;border-top:1.5px solid var(--linea);margin:14px 0" }),
+    h("div", { class: "secundarios" },
+      h("a", { class: "btn", href: "/proyector", target: "_blank" }, "📽️ Abrir proyector"),
+      h("a", { class: "btn", href: "/admin/qr?key=" + encodeURIComponent(KEY), target: "_blank" }, "🖨️ QR de las mesas"),
+      boton("Reiniciar las preguntas", { tipo: "reiniciar" }, "btn peligro", "¿Reiniciar las 5 preguntas? Se borran respuestas, aciertos y desempate."),
+      boton("Reiniciar TODO el evento", { tipo: "reiniciarTodo" }, "btn peligro", "¿Reiniciar todo? Se borran llegadas, Precio Justo, preguntas y sorteo (el listado y las mesas se quedan).")));
+}
+
+// ================= SORTEO =================
+function sorteoControl() {
+  const so = v.sorteo, n = so.sacados.length;
+  const ex = h("input", { type: "checkbox", checked: v.excluirPreguntas, onchange: (e) => accion({ tipo: "sortConfig", excluirPreguntas: e.target.checked }) });
+  const ex2 = h("input", { type: "checkbox", checked: v.excluirPrecio, onchange: (e) => accion({ tipo: "sortConfig", excluirPrecio: e.target.checked }) });
+  const pr = h("input", { type: "number", min: 1, max: 50, value: so.premios, style: "width:80px", onchange: (e) => accion({ tipo: "sortConfig", premios: +e.target.value }) });
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Sorteo"),
+    ponerEnPantalla("sorteo", "📽️ Poner el sorteo en el proyector"),
+    so.quedan ? h("button", { class: "principal", onclick: () => accion({ tipo: "sortSacar" }) }, `🎁  Sacar premio ${n + 1} de ${so.premios}`) : h("div", { class: "ganadora-a" }, "¡Todos los premios sorteados!"),
+    h("div", { class: "secundarios" }, n > 0 && boton("Deshacer el último", { tipo: "sortDeshacer" }, "btn", "¿Quitar el último premiado (por ejemplo, si no está en la sala)?"), n > 0 && boton("Reiniciar sorteo", { tipo: "sortReiniciar" }, "btn peligro", "¿Borrar todos los premiados?")),
+    h("p", { style: "font-weight:800;margin:14px 0 4px" }, `En la bolsa: ${so.bolsa} personas`),
+    so.excluidas.length > 0 && h("p", { class: "dato", style: "margin:0 0 8px" }, "Quedan fuera las mesas: ", so.excluidas.map((m) => nombreMesa(v, m)).join(", ")),
+    h("label", { class: "check" }, ex, "Excluir a la mesa ganadora de las cestas"),
+    h("label", { class: "check" }, ex2, "Excluir también a las mesas que ganaron en el Precio Justo"),
+    h("div", { class: "campo" }, "Número de premios:", pr),
+    h("p", { class: "dato" }, "Solo entran quienes han girado la ruleta al llegar (si nadie la ha girado, entra todo el listado). Nadie puede salir dos veces."));
+}
+function sorteoLista() {
+  return h("div", { class: "tarjeta" }, h("h3", {}, "Premiados"),
+    v.sorteoSacados.length ? h("table", { class: "tabla" }, h("tbody", {}, v.sorteoSacados.map((x, i) => h("tr", {}, h("td", {}, h("b", {}, `${i + 1}.`)), h("td", {}, h("b", {}, x.nombre)), h("td", {}, mesaMini(x.mesa))))))
+      : h("p", { class: "dato" }, "Aún no se ha sacado ningún premio."));
+}
+
+// ================= MONTAJE =================
+const PESTANAS = [["bienvenida", "🎡 Bienvenida"], ["precio", "💶 Precio Justo"], ["preguntas", "❓ 5 preguntas"], ["sorteo", "🎁 Sorteo"]];
+function montar() {
+  const buscar = h("input", { type: "search", placeholder: "Buscar persona…", style: "width:100%;margin-bottom:8px", oninput: (e) => { filtroPersonas = e.target.value; claves["s-personas"] = null; render(); } });
+  pintar($("#app"),
+    h("div", { id: "s-aviso" }),
+    h("div", { class: "tabs-sup" }, PESTANAS.map(([k, t]) => h("button", { id: "t-" + k, onclick: () => cambiar(k) }, t)), h("div", { id: "s-proy" })),
+    h("div", { id: "p-bienvenida" }, h("div", { class: "rejilla" }, h("div", { id: "s-llegadas" }), h("div", { id: "s-import" })), h("div", { id: "s-mesas" }),
+      h("div", { class: "tarjeta" }, h("h3", {}, "Personas"), buscar, h("div", { id: "s-personas" }))),
+    h("div", { id: "p-precio" }, h("div", { class: "rejilla" }, h("div", { id: "s-pjcontrol" }), h("div", { id: "s-pjprevia" })), h("div", { id: "s-pjmesas" }), h("div", { id: "s-pjeditor" })),
+    h("div", { id: "p-preguntas" }, h("div", { id: "s-juego" })),
+    h("div", { id: "p-sorteo" }, h("div", { class: "rejilla" }, h("div", { id: "s-sorteo" }), h("div", { id: "s-sorteolista" }))));
+  pintar($("#s-import"), importador());
+  cambiar(pestana);
+}
+function cambiar(p) {
+  if (!PESTANAS.some(([k]) => k === p)) p = "bienvenida";
+  pestana = p; sessionStorage.setItem("pestana", p);
+  for (const [k] of PESTANAS) { $("#p-" + k).classList.toggle("oculto", k !== p); $("#t-" + k).classList.toggle("act", k === p); }
+}
+
+function render() {
+  const pt = { pausa: "Pausa", bienvenida: "Bienvenida", precio: "Precio Justo", preguntas: "5 preguntas", sorteo: "Sorteo" }[v.pantalla];
+  $("#fase").textContent = "Proyector: " + pt;
+  $("#con").textContent = `${v.conectadas.length}/${v.mesas}`;
+  const resp = v.pantalla === "precio" ? v.pj.respondieron.length : ["pregunta", "cerrada", "revelada"].includes(fp()) ? v.respondieron.length : null;
+  $("#resp").textContent = resp == null ? "—" : `${resp}/${v.mesas}`;
+  seccion("s-aviso", String(v.conBaseDeDatos), () => !v.conBaseDeDatos && h("div", { class: "aviso-bd" }, "Modo prueba: no hay base de datos conectada y la partida se guarda en la memoria del servidor. Sirve para enseñar el prototipo; para el día del evento conecta Upstash Redis en Vercel (lo explica el LEEME)."));
+  seccion("s-proy", v.pantalla, tarjetaProyector);
+  // Bienvenida
+  seccion("s-mesas", JSON.stringify([v.mesas, v.mesasInfo]), mesasEditor);
+  seccion("s-llegadas", JSON.stringify([v.llegadas.porMesa, v.llegadas.llegados, v.llegadas.total, v.mesasInfo, enlaceRecepcion]), llegadasResumen);
+  seccion("s-personas", JSON.stringify([v.personas, v.mesasInfo, filtroPersonas]), personasLista);
+  // Precio Justo
+  const kPj = [v.pantalla, v.pj, fpj(), v.productos, v.pjRespAdmin, v.mesasInfo, v.conectadas];
+  seccion("s-pjcontrol", JSON.stringify(kPj.slice(0, 3)), pjControl);
+  seccion("s-pjprevia", JSON.stringify(kPj), pjPrevia);
+  seccion("s-pjmesas", JSON.stringify(kPj), pjMesas);
+  seccion("s-pjeditor", JSON.stringify([v.productos, v.pj.regla, v.pj.segundos]), pjEditor);
+  // 5 preguntas
+  seccion("s-juego", JSON.stringify([v.pantalla, fp(), fdes(), v.ronda, v.pos, v.mesas, v.segundos, v.conectadas, v.respuestasAdmin, v.extra, v.ranking, v.mesasInfo, v.desAdmin, v.lideres, v.ganadoraPreguntas, v.rondaPreguntas.map((q) => q.revelada)]),
+    () => [h("div", { class: "rejilla" }, h("div", {}, controles(), desempate(), previa()), h("div", {}, ronda())), mesasPreguntas(), ajustes()]);
+  // Sorteo
+  seccion("s-sorteo", JSON.stringify([v.pantalla, v.sorteo, v.excluirPreguntas, v.excluirPrecio, v.mesasInfo]), sorteoControl);
+  seccion("s-sorteolista", JSON.stringify([v.sorteoSacados, v.mesasInfo]), sorteoLista);
+}
+
+setInterval(() => {
+  if (!v) return;
+  const hasta = v.pantalla === "precio" && fpj() === "abierta" ? v.pj.hasta : v.desAdmin && fdes() === "abierta" ? v.desAdmin.hasta : fp() === "pregunta" ? v.hasta : 0;
+  $("#t").textContent = hasta ? Math.ceil(Math.max(0, hasta - ahora()) / 1000) + " s" : "—";
+  render(); // al acabarse el tiempo cambia el botón principal
+}, 400);
+
+if (!KEY) pedirClave();
+else fetch(api("estado", { rol: "admin", key: KEY })).then((r) => {
+  if (r.status === 403) { aviso("Clave incorrecta"); return pedirClave(); }
+  montar();
+  fetch(api("enlaces", { key: KEY })).then((r) => r.json()).then((d) => { enlaceRecepcion = d.recepcion || ""; if (v) render(); }).catch(() => {});
+  conectar({ rol: "admin", key: KEY }, (nuevo) => { v = nuevo; render(); }, (on) => $("#red").classList.toggle("on", on), 1000);
+});
+</script>
+</body>
+</html>

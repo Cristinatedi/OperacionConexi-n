@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#b8236f">
+<title>Bienvenida — Operación Conexión</title>
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body class="recep">
+<header class="cabecera">
+  <img class="logo" src="/img/logo-macrosad.png" alt="Macrosad · Conectamos generaciones">
+  <div class="der"><span class="mano">¡Bienvenidos a la comida de Navidad!</span><button class="pc" id="pc" title="Pantalla completa">⛶</button></div>
+</header>
+
+<!-- 1. Lista: cada persona se busca -->
+<main class="lista-vista" id="vLista">
+  <section class="intro">
+    <img class="arbol" src="/img/arbol.webp" alt="Árbol de Navidad con los iconos de Macrosad">
+    <div class="mano">Operación Conexión</div>
+    <h1>Búscate y descubre tu mesa</h1>
+    <p>Toca tu nombre y gira la ruleta.</p>
+  </section>
+  <section class="buscador">
+    <input id="buscar" type="search" placeholder="Escribe tu nombre o apellido…" autocomplete="off" autocorrect="off" spellcheck="false">
+    <div class="nombres" id="nombres"></div>
+  </section>
+</main>
+
+<!-- 2. Ruleta -->
+<div class="ruleta-vista oculto" id="vRuleta">
+  <div class="hola"><span class="mano" id="hola"></span></div>
+  <div class="rueda-caja">
+    <svg class="puntero" viewBox="0 0 60 60" aria-hidden="true"><polygon points="30,58 36,40 55,40 40,29 46,11 30,22 14,11 20,29 5,40 24,40" fill="#e0a526" stroke="#fff" stroke-width="3" stroke-linejoin="round" transform="rotate(180 30 32)"/></svg>
+    <div class="rueda" id="rueda"></div>
+    <button class="buje" id="girarCentro" aria-label="Girar la ruleta">¡Gira!</button>
+  </div>
+  <div class="acciones">
+    <button class="girar" id="girar">¡Gira la ruleta!</button>
+    <button class="volver" id="noSoyYo">← No soy yo</button>
+  </div>
+</div>
+
+<!-- 3. Resultado -->
+<div class="resultado-vista oculto" id="vResultado">
+  <canvas id="confeti"></canvas>
+  <div class="tarjeta-res">
+    <div class="mano">¡Te ha tocado la mesa…</div>
+    <img class="icono grande" id="resIcono" src="" alt="">
+    <h1 id="resMesa"></h1>
+    <p class="quien" id="resQuien"></p>
+    <button class="girar" id="siguiente">¡Hecho! Siguiente persona</button>
+    <p class="aviso" id="cuenta"></p>
+  </div>
+</div>
+
+<script src="/comun.js"></script>
+<script>
+const KEY = new URLSearchParams(location.search).get("key") || "";
+let personas = [], mesas = [], elegida = null, rotacion = 0, girando = false, temporizador = null;
+
+// ---------- Clave ----------
+function pedirClave(msg) {
+  const inp = h("input", { type: "password", placeholder: "Clave de recepción" });
+  const ir = () => { location.search = "?key=" + encodeURIComponent(inp.value.trim()); };
+  inp.addEventListener("keydown", (e) => e.key === "Enter" && ir());
+  pintar($("#nombres"), h("div", { class: "tarjeta", style: "max-width:420px" }, h("h3", {}, msg || "Clave de la tablet"), inp, h("button", { class: "girar", style: "margin-top:12px", onclick: ir }, "Entrar")));
+}
+
+// ---------- Lista ----------
+async function cargar() {
+  try {
+    const r = await fetch(api("recepcion", { key: KEY }), { cache: "no-store" });
+    if (r.status === 403) return pedirClave("Clave incorrecta");
+    const d = await r.json();
+    personas = d.personas; mesas = d.mesasInfo;
+    pintarLista();
+  } catch { /* sin red: se reintenta solo */ }
+}
+function pintarLista() {
+  const q = sinAcentos($("#buscar").value.trim());
+  const filtradas = personas.filter((p) => !q || sinAcentos(p.nombre).split(/\s+/).some((w) => w.startsWith(q)) || sinAcentos(p.nombre).includes(q));
+  if (!personas.length) return pintar($("#nombres"), h("p", { class: "vacio" }, "Todavía no hay listado cargado. Cárgalo desde el panel de control."));
+  if (!filtradas.length) return pintar($("#nombres"), h("p", { class: "vacio" }, "No encuentro ese nombre. Prueba con tu apellido o pregunta a la organización."));
+  pintar($("#nombres"), filtradas.map((p) => h("button", { class: "nombre" + (p.llegado ? " llego" : ""), onclick: () => elegir(p) },
+    h("span", {}, p.nombre), p.llegado && h("small", {}, "✓ ya está aquí"))));
+}
+$("#buscar").addEventListener("input", pintarLista);
+
+// ---------- Ruleta ----------
+const COLORES = ["#d6288a", "#2fa898", "#6b2560", "#e0a526", "#e07892"];
+// Texto del sector: los nombres largos («Universo Macrosad») van en dos líneas
+function etiqueta(nombre, x, y, n) {
+  const t = String(nombre);
+  let lineas = [t];
+  if (t.length > 12 && t.includes(" ")) {
+    const mitad = t.length / 2; let corte = -1;
+    for (let i = 0; i < t.length; i++) if (t[i] === " " && (corte < 0 || Math.abs(i - mitad) < Math.abs(corte - mitad))) corte = i;
+    lineas = [t.slice(0, corte), t.slice(corte + 1)];
+  }
+  const largo = Math.max(...lineas.map((l) => l.length));
+  const tam = n > 10 ? 12 : largo > 15 ? 13 : largo > 11 ? 15 : 17;
+  const y0 = y - (lineas.length - 1) * tam * 0.55;
+  return `<text text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="${tam}" fill="#fff">` +
+    lineas.map((l, i) => `<tspan x="${x}" y="${y0 + i * tam * 1.1}" dominant-baseline="middle">${esc(l)}</tspan>`).join("") + `</text>`;
+}
+
+function dibujarRueda() {
+  const n = mesas.length, A = 360 / n, R = 250, C = 260;
+  const punto = (ang, r) => { const a = (ang - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+  let svg = `<svg viewBox="0 0 520 520"><defs><clipPath id="recorte"><circle cx="${C}" cy="${C - R * 0.66}" r="37"/></clipPath></defs><circle cx="260" cy="260" r="258" fill="#fff"/>`;
+  mesas.forEach((m, i) => {
+    const [x1, y1] = punto(i * A, R), [x2, y2] = punto((i + 1) * A, R);
+    let col = COLORES[i % COLORES.length];
+    if (i === n - 1 && i % COLORES.length === 0) col = COLORES[2]; // que no coincidan el primero y el último
+    svg += `<path d="M${C},${C} L${x1},${y1} A${R},${R} 0 0 1 ${x2},${y2} Z" fill="${col}" stroke="#fff" stroke-width="4"/>`;
+    const mid = (i + 0.5) * A;
+    svg += `<g transform="rotate(${mid} ${C} ${C})">
+      <circle cx="${C}" cy="${C - R * 0.66}" r="40" fill="#fff"/>
+      <image href="${icono(m.icono)}" x="${C - 40}" y="${C - R * 0.66 - 40}" width="80" height="80" clip-path="url(#recorte)"/>
+      ${etiqueta(m.nombre, C, C - R * 0.88, n)}
+    </g>`;
+  });
+  svg += `<circle cx="260" cy="260" r="252" fill="none" stroke="#fff" stroke-width="8"/></svg>`;
+  $("#rueda").innerHTML = svg; // nombres escapados con esc()
+}
+
+function elegir(p) {
+  elegida = p;
+  $("#hola").textContent = `¡Hola, ${p.nombre.split(" ")[0]}!`;
+  dibujarRueda();
+  $("#girar").disabled = false;
+  mostrar("vRuleta");
+}
+$("#noSoyYo").onclick = () => { if (!girando) volver(); };
+
+let audio;
+function tic(f = 1400, d = 0.03, vol = 0.08) {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f; o.type = "triangle"; g.gain.value = vol;
+    o.connect(g).connect(audio.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d); o.stop(audio.currentTime + d + 0.02);
+  } catch {}
+}
+
+async function girar() {
+  if (girando || !elegida) return;
+  girando = true; $("#girar").disabled = true;
+  let res;
+  try {
+    res = await enviarApi("girar", { key: KEY }, { id: elegida.id });
+  } catch (e) { aviso(e.message || "Sin conexión. Vuelve a girar."); girando = false; $("#girar").disabled = false; return; }
+
+  const n = mesas.length, A = 360 / n, i = res.mesa - 1;
+  const jitter = (Math.random() - 0.5) * A * 0.6;
+  const destino = ((360 - (i + 0.5) * A + jitter) % 360 + 360) % 360;
+  const actual = ((rotacion % 360) + 360) % 360;
+  rotacion += 360 * 6 + ((destino - actual + 360) % 360);
+  const rueda = $("#rueda");
+  rueda.style.transition = "transform 5.6s cubic-bezier(.12,.72,.1,1)";
+  rueda.style.transform = `rotate(${rotacion}deg)`;
+  // Sonido de "clac" cada vez que pasa un sector
+  let ultimoSector = null;
+  const inicio = performance.now();
+  (function sonar() {
+    const m = getComputedStyle(rueda).transform;
+    if (m && m !== "none") {
+      const [a, b] = m.slice(7, -1).split(",").map(Number);
+      const ang = (Math.atan2(b, a) * 180 / Math.PI + 360) % 360;
+      const sector = Math.floor(ang / A);
+      if (ultimoSector !== null && sector !== ultimoSector) tic();
+      ultimoSector = sector;
+    }
+    if (performance.now() - inicio < 5600) requestAnimationFrame(sonar);
+  })();
+  setTimeout(() => { girando = false; resultado(res); }, 5900);
+}
+$("#girar").onclick = girar;
+$("#girarCentro").onclick = girar;
+
+// ---------- Resultado ----------
+function resultado(res) {
+  $("#resIcono").src = icono(res.info.icono);
+  $("#resMesa").textContent = res.info.nombre;
+  const q = [];
+  if (res.info.capitan) q.push(`Tu capitán/a: ${res.info.capitan}`);
+  if (res.info.padrino) q.push(`Tu padrino/madrina: ${res.info.padrino}`);
+  $("#resQuien").textContent = q.join("  ·  ");
+  mostrar("vResultado");
+  tic(660, 0.18, 0.12); setTimeout(() => tic(880, 0.18, 0.12), 160); setTimeout(() => tic(1320, 0.35, 0.12), 320);
+  confeti();
+  let s = 15;
+  clearInterval(temporizador);
+  $("#cuenta").textContent = `Volvemos a la lista en ${s} s`;
+  temporizador = setInterval(() => { s--; $("#cuenta").textContent = `Volvemos a la lista en ${s} s`; if (s <= 0) volver(); }, 1000);
+  const p = personas.find((x) => x.id === elegida.id); if (p) p.llegado = true;
+}
+$("#siguiente").onclick = volver;
+
+function volver() {
+  clearInterval(temporizador);
+  elegida = null;
+  $("#buscar").value = "";
+  pintarLista();
+  mostrar("vLista");
+  cargar();
+}
+function mostrar(id) {
+  for (const v of ["vLista", "vRuleta", "vResultado"]) $("#" + v).classList.toggle("oculto", v !== id);
+  window.scrollTo(0, 0);
+}
+
+// Confeti con los colores de GenerAcción
+function confeti() {
+  const c = $("#confeti"), x = c.getContext("2d");
+  c.width = innerWidth; c.height = innerHeight;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const piezas = Array.from({ length: 140 }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * 0.5, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 4, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.3, w: 8 + Math.random() * 8, col: COLORES[Math.floor(Math.random() * COLORES.length)] }));
+  const t0 = performance.now();
+  (function paso(t) {
+    x.clearRect(0, 0, c.width, c.height);
+    for (const p of piezas) { p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.col; x.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2); x.restore(); }
+    if (t - t0 < 3500) requestAnimationFrame(paso); else x.clearRect(0, 0, c.width, c.height);
+  })(t0);
+}
+
+$("#pc").onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch {} };
+
+if (!KEY) pedirClave(); else { cargar(); setInterval(() => { if (!elegida) cargar(); }, 20000); }
+</script>
+</body>
+</html>

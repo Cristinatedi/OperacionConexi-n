@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs>
+<linearGradient id="aceite" x1="0" x2="1"><stop offset="0" stop-color="#e3d36a"/><stop offset=".5" stop-color="#b9a93a"/><stop offset="1" stop-color="#7d7320"/></linearGradient>
+<linearGradient id="plas" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<ellipse cx="200" cy="356" rx="120" ry="14" fill="#6b2560" opacity=".15"/>
+<rect x="174" y="40" width="52" height="34" rx="8" fill="#2fa898"/>
+<path d="M110 120q0-40 40-46h100q40 6 40 46v210q0 18-18 18H128q-18 0-18-18z" fill="url(#aceite)" stroke="#fff" stroke-width="5"/>
+<path d="M244 84h40q22 0 22 22v40q0 12-12 12h-10v-44q0-10-10-10h-30z" fill="#e9e4c8" stroke="#fff" stroke-width="4"/>
+<path d="M126 130q0-30 24-34h14v236h-20q-18 0-18-18z" fill="url(#plas)" opacity=".7"/>
+<rect x="132" y="180" width="136" height="110" rx="12" fill="#fff"/>
+<path d="M160 214q30-30 80-6" stroke="#5d7a2c" stroke-width="5" fill="none"/>
+<ellipse cx="176" cy="206" rx="10" ry="6" fill="#7a9a3a" transform="rotate(-30 176 206)"/><ellipse cx="206" cy="198" rx="10" ry="6" fill="#7a9a3a" transform="rotate(10 206 198)"/><circle cx="232" cy="214" r="8" fill="#3b4a1a"/>
+<text x="200" y="252" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="700" fill="#4a1f45">AOVE</text>
+<text x="200" y="276" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#b8236f">JAÉN · 5 L</text>
+</svg>

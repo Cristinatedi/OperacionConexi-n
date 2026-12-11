@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>QR de las mesas — Operación Conexión</title>
+<link rel="stylesheet" href="/estilo.css">
+<script src="/admin/qrcode.js"></script>
+</head>
+<body class="qr">
+<div class="noimpr">
+  <h1 style="font-family:var(--titulo);color:var(--tinta-2);margin:0 0 6px">QR de los capitanes</h1>
+  <p>Un QR por mesa: el capitán lo escanea y entra directamente a su mesa. Imprime esta página (Ctrl/Cmd + P) y recorta cada tarjeta.</p>
+</div>
+<div class="hoja" id="hoja"></div>
+<script src="/comun.js"></script>
+<script>
+const KEY = new URLSearchParams(location.search).get("key") || "";
+fetch(api("enlaces", { key: KEY })).then((r) => r.json()).then((d) => {
+  if (!d.enlaces) { $("#hoja").textContent = d.error || "Clave incorrecta"; return; }
+  for (const e of d.enlaces) {
+    const caja = h("div", { class: "qrimg" });
+    $("#hoja").append(h("div", { class: "tq" },
+      h("div", { class: "top" }, h("img", { src: "/img/logo-macrosad.png", alt: "Macrosad" })),
+      h("img", { class: "ic", src: icono(e.icono || 18), alt: "" }),
+      h("div", { class: "mano" }, "Mesa"), h("h2", {}, e.nombre || String(e.mesa)), h("div", { class: "mano" }, "Capitán: escanea para jugar"), caja, h("p", {}, e.url)));
+    const qr = qrcode(0, "M"); qr.addData(e.url); qr.make();
+    caja.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0 }).replace(/fill="#000000"/g, 'fill="#4a1f45"'); // SVG generado aquí, sin datos externos
+  }
+});
+</script>
+</body>
+</html>

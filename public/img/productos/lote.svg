@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs>
+<linearGradient id="botella" x1="0" x2="1"><stop offset="0" stop-color="#2f6b4f"/><stop offset=".5" stop-color="#1d4a36"/><stop offset="1" stop-color="#0f2c20"/></linearGradient>
+<linearGradient id="oro2" x1="0" x2="1"><stop offset="0" stop-color="#f6dc8f"/><stop offset=".5" stop-color="#e0a526"/><stop offset="1" stop-color="#a87a14"/></linearGradient>
+<linearGradient id="caja" x1="0" x2="1"><stop offset="0" stop-color="#f05aa8"/><stop offset="1" stop-color="#b8236f"/></linearGradient></defs>
+<ellipse cx="200" cy="358" rx="170" ry="14" fill="#6b2560" opacity=".15"/>
+<path d="M90 350V200q0-30 18-48V96h28v56q18 18 18 48v150q0 8-8 8H98q-8 0-8-8z" fill="url(#botella)" stroke="#fff" stroke-width="4"/>
+<path d="M106 60h32v60h-32z" fill="url(#oro2)"/>
+<rect x="98" y="236" width="48" height="56" rx="6" fill="#fbf0d6"/>
+<text x="122" y="268" text-anchor="middle" font-family="Georgia,serif" font-size="9" font-weight="700" fill="#4a1f45">CHAMPAGNE</text>
+<rect x="166" y="270" width="120" height="80" rx="8" fill="#f3e2c7" stroke="#fff" stroke-width="4"/>
+<g fill="#c99355"><ellipse cx="190" cy="296" rx="9" ry="6"/><ellipse cx="222" cy="290" rx="9" ry="6"/><ellipse cx="256" cy="300" rx="9" ry="6"/><ellipse cx="204" cy="324" rx="9" ry="6"/><ellipse cx="240" cy="326" rx="9" ry="6"/></g>
+<rect x="166" y="306" width="120" height="16" fill="#e0a526" opacity=".85"/>
+<text x="226" y="318" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#fff">TURRÓN</text>
+<path d="M300 224q-34-40 0-58q16-8 26 8q10-16 26-8q34 18 0 58l-26 26z" fill="url(#caja)" stroke="#fff" stroke-width="5"/>
+<path d="M326 174v76M292 210h68" stroke="#fbf0d6" stroke-width="7"/>
+<circle cx="326" cy="174" r="10" fill="#fbf0d6"/>
+<text x="326" y="276" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#b8236f">BOMBONES</text>
+</svg>
